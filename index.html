@@ -1,0 +1,495 @@
+import React, { useState, useEffect } from 'react';
+import { Mail, Calendar, Clock, AlertCircle, CheckCircle, Edit3, Trash2, ArrowLeft, Sun, Moon, Search, Plus, Star, TrendingUp, Target, Upload, X, Check } from 'lucide-react';
+
+const DayOrganizerPro = () => {
+  const [emails, setEmails] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [calendarEvents, setCalendarEvents] = useState([]);
+  const [selectedEmail, setSelectedEmail] = useState(null);
+  const [draftReply, setDraftReply] = useState('');
+  const [currentScreen, setCurrentScreen] = useState('today');
+  const [darkMode, setDarkMode] = useState(false);
+  const [filterPriority, setFilterPriority] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [starredOnly, setStarredOnly] = useState(false);
+  const [showNewTaskModal, setShowNewTaskModal] = useState(false);
+  const [newTaskText, setNewTaskText] = useState('');
+
+  useEffect(() => {
+    const sampleEmails = [
+      {
+        id: 1,
+        sender: "Ramandeep Kaur",
+        email: "ramandeep.reehal@gmail.com",
+        subject: "Ronith's Essay - A day I would Relive",
+        date: "2025-11-15T07:43:17-08:00",
+        preview: "Please find this week's essay attached for your reference.",
+        priority: "Medium",
+        category: "Student Work",
+        sentiment: "neutral",
+        readTime: "2 min",
+        status: "pending",
+        starred: false,
+        tags: ["Action Required", "Student Work"],
+        aiDraft: "Dear Ramandeep,\n\nThank you for sharing Ronith's essay. I've reviewed it and appreciate the work.\n\nI'll provide detailed feedback during our next session.\n\nBest regards,\nAlnoor",
+        estimatedTime: 15
+      },
+      {
+        id: 2,
+        sender: "Sarah Johnson",
+        email: "sarah.j@parentmail.com",
+        subject: "Question about Math Progress",
+        date: "2025-11-15T09:15:00-08:00",
+        preview: "I wanted to check in about my daughter Emma's recent math assessments...",
+        priority: "High",
+        category: "Parent Communication",
+        sentiment: "friendly",
+        readTime: "3 min",
+        status: "pending",
+        starred: true,
+        tags: ["Action Required", "Parent Communication"],
+        aiDraft: "Hi Sarah,\n\nThank you for reaching out about Emma's progress. She has been doing wonderfully in her math sessions.\n\nWould Thursday afternoon work for a call?\n\nBest regards,\nAlnoor",
+        estimatedTime: 20
+      }
+    ];
+    setEmails(sampleEmails);
+
+    const sampleTasks = [
+      { id: 1, text: "Review Ronith's essay feedback", completed: false, priority: "High", dueDate: "2025-11-15", estimatedTime: 15 },
+      { id: 2, text: "Prepare assessment materials", completed: false, priority: "High", dueDate: "2025-11-15", estimatedTime: 30 }
+    ];
+    setTasks(sampleTasks);
+
+    const sampleEvents = [
+      {
+        id: 1,
+        title: "Farman class",
+        start: "2025-11-15T04:00:00-08:00",
+        end: "2025-11-15T05:00:00-08:00",
+        location: "Online",
+        type: "class"
+      }
+    ];
+    setCalendarEvents(sampleEvents);
+  }, []);
+
+  const handleImportJSON = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const importedData = JSON.parse(e.target.result);
+        
+        const processedEmails = importedData.map((item, index) => {
+          const senderMatch = item.sender.match(/^(.+?)\s*<(.+?)>$/);
+          const senderName = senderMatch ? senderMatch[1] : item.sender;
+          const senderEmail = senderMatch ? senderMatch[2] : '';
+
+          let priority = 'Medium';
+          if (item.tags && item.tags.includes('Action Required')) {
+            priority = 'High';
+          } else if (item.tags && item.tags.includes('Optional')) {
+            priority = 'Low';
+          }
+
+          return {
+            id: Date.now() + index,
+            sender: senderName,
+            email: senderEmail,
+            subject: item.subject,
+            date: item.received_at,
+            preview: item.preview,
+            priority,
+            category: 'General',
+            sentiment: 'neutral',
+            readTime: '2 min',
+            status: 'pending',
+            starred: false,
+            tags: item.tags || [],
+            aiDraft: "Hi,\n\nThank you for your message. I will review this and get back to you shortly.\n\nBest regards,\nAlnoor",
+            estimatedTime: 15
+          };
+        });
+
+        setEmails(processedEmails);
+        setShowImportModal(false);
+        alert('Successfully imported ' + processedEmails.length + ' emails!');
+      } catch (error) {
+        alert('Error importing file. Please check the JSON format.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const getPriorityColor = (priority) => {
+    if (priority === 'High') {
+      return darkMode ? 'bg-red-500/20 text-red-300 border-red-500/30' : 'bg-red-50 text-red-700 border-red-200';
+    } else if (priority === 'Medium') {
+      return darkMode ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' : 'bg-yellow-50 text-yellow-700 border-yellow-200';
+    } else {
+      return darkMode ? 'bg-green-500/20 text-green-300 border-green-500/30' : 'bg-green-50 text-green-700 border-green-200';
+    }
+  };
+
+  const getSentimentEmoji = (sentiment) => {
+    if (sentiment === 'urgent') return '🚨';
+    if (sentiment === 'friendly') return '😊';
+    if (sentiment === 'professional') return '💼';
+    return '📧';
+  };
+
+  const formatTime = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  };
+
+  const toggleStar = (emailId) => {
+    setEmails(emails.map(e => 
+      e.id === emailId ? { ...e, starred: !e.starred } : e
+    ));
+  };
+
+  const toggleTask = (taskId) => {
+    setTasks(tasks.map(t => 
+      t.id === taskId ? { ...t, completed: !t.completed } : t
+    ));
+  };
+
+  const selectEmail = (emailId) => {
+    const email = emails.find(e => e.id === emailId);
+    setSelectedEmail(emailId);
+    setDraftReply(email.aiDraft);
+    setCurrentScreen('draft');
+  };
+
+  const handleEmailAction = (emailId, action) => {
+    setEmails(emails.map(e => 
+      e.id === emailId ? { ...e, status: action } : e
+    ));
+    if (action === 'done') {
+      setCurrentScreen('inbox');
+      setSelectedEmail(null);
+    }
+  };
+
+  const adjustTone = (tone) => {
+    const email = emails.find(e => e.id === selectedEmail);
+    if (!email) return;
+
+    let newDraft = email.aiDraft;
+    
+    if (tone === 'concise') {
+      newDraft = newDraft.split('\n\n')[0] + '\n\n' + newDraft.split('\n\n')[2];
+    } else if (tone === 'warm') {
+      newDraft = newDraft.replace('Dear', 'Hi').replace('Best regards', 'Warmly');
+    }
+    
+    setDraftReply(newDraft);
+  };
+
+  const filteredEmails = emails
+    .filter(e => e.status !== 'archived')
+    .filter(e => filterPriority === 'all' || e.priority === filterPriority)
+    .filter(e => !starredOnly || e.starred)
+    .filter(e => {
+      if (!searchQuery) return true;
+      const query = searchQuery.toLowerCase();
+      return e.sender.toLowerCase().includes(query) ||
+             e.subject.toLowerCase().includes(query);
+    });
+
+  const pendingTasks = tasks.filter(t => !t.completed);
+
+  return (
+    <div className={`min-h-screen ${darkMode ? 'bg-gray-900 text-white' : 'bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50'}`}>
+      
+      {showImportModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className={`rounded-3xl p-6 max-w-md w-full ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Import JSON</h2>
+              <button onClick={() => setShowImportModal(false)}>
+                <X size={24} />
+              </button>
+            </div>
+            <p className={`text-sm mb-4 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+              Upload your daily email JSON file
+            </p>
+            <input
+              type="file"
+              accept=".json"
+              onChange={handleImportJSON}
+              className={`w-full p-3 rounded-xl border-2 border-dashed ${
+                darkMode ? 'border-gray-600 bg-gray-700' : 'border-gray-300 bg-gray-50'
+              }`}
+            />
+          </div>
+        </div>
+      )}
+
+      {currentScreen === 'today' && (
+        <div className="pb-24">
+          <div className={`sticky top-0 z-10 backdrop-blur-xl ${darkMode ? 'bg-gray-900/80' : 'bg-white/80'} border-b ${darkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-2">
+                <h1 className="text-3xl font-bold">Good Morning</h1>
+                <button onClick={() => setDarkMode(!darkMode)} className="p-2">
+                  {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+                </button>
+              </div>
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                Friday, November 15, 2025
+              </p>
+            </div>
+          </div>
+
+          <div className="p-6 space-y-6">
+            <div className={`rounded-2xl p-6 ${darkMode ? 'bg-gray-800/50' : 'bg-white/50'} border ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+              <div className="flex items-center gap-2 mb-4">
+                <Target className="text-blue-500" size={24} />
+                <h2 className="text-xl font-bold">Priority Today</h2>
+              </div>
+              
+              <div className="space-y-3">
+                {pendingTasks.filter(t => t.priority === 'High').map(task => (
+                  <button
+                    key={task.id}
+                    onClick={() => toggleTask(task.id)}
+                    className={`w-full flex items-center gap-3 p-3 rounded-xl ${
+                      darkMode ? 'bg-gray-700/50' : 'bg-gray-50'
+                    }`}
+                  >
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                      darkMode ? 'border-gray-500' : 'border-gray-400'
+                    }`}>
+                      {task.completed && <Check size={14} className="text-blue-500" />}
+                    </div>
+                    <span className="flex-1 text-left text-sm">{task.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                onClick={() => setCurrentScreen('inbox')}
+                className={`p-4 rounded-xl font-medium ${
+                  darkMode ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-500 text-white'
+                }`}
+              >
+                View Inbox
+              </button>
+              <button
+                onClick={() => setCurrentScreen('tasks')}
+                className={`p-4 rounded-xl font-medium ${
+                  darkMode ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-500 text-white'
+                }`}
+              >
+                View Tasks
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {currentScreen === 'inbox' && (
+        <div className="pb-24">
+          <div className={`sticky top-0 z-10 backdrop-blur-xl ${darkMode ? 'bg-gray-900/80' : 'bg-white/80'} border-b ${darkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h1 className="text-2xl font-bold flex items-center gap-2">
+                  <Mail className="text-blue-600" />
+                  Inbox
+                </h1>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setShowImportModal(true)}
+                    className={`p-2 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-200'}`}
+                  >
+                    <Upload size={18} />
+                  </button>
+                  <button onClick={() => setDarkMode(!darkMode)} className={`p-2 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-200'}`}>
+                    {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className={`flex items-center gap-2 px-4 py-2 rounded-xl ${darkMode ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                <Search size={18} />
+                <input
+                  type="text"
+                  placeholder="Search emails..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="flex-1 bg-transparent outline-none text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 space-y-3">
+            {filteredEmails.map(email => (
+              <div
+                key={email.id}
+                className={`rounded-2xl p-4 border ${
+                  darkMode ? 'bg-gray-800/50 border-gray-700' : 'bg-white/50 border-gray-200'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="text-2xl">{getSentimentEmoji(email.sentiment)}</span>
+                  
+                  <div className="flex-1" onClick={() => selectEmail(email.id)}>
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className="font-semibold text-sm">{email.sender}</h3>
+                      <span className={`text-xs px-2 py-0.5 rounded-full border ${getPriorityColor(email.priority)}`}>
+                        {email.priority}
+                      </span>
+                    </div>
+                    <p className="font-medium text-sm mb-1">{email.subject}</p>
+                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      {email.preview}
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => toggleStar(email.id)}
+                    className={email.starred ? 'text-yellow-500' : 'text-gray-400'}
+                  >
+                    <Star size={18} fill={email.starred ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {currentScreen === 'draft' && selectedEmail && (
+        <div className="pb-24">
+          <div className={`sticky top-0 z-10 backdrop-blur-xl ${darkMode ? 'bg-gray-900/80' : 'bg-white/80'} border-b ${darkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+            <div className="p-4 flex items-center justify-between">
+              <button
+                onClick={() => setCurrentScreen('inbox')}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg"
+              >
+                <ArrowLeft size={18} />
+                Back
+              </button>
+            </div>
+          </div>
+
+          <div className="p-4 space-y-4">
+            <div className={`rounded-2xl p-5 ${darkMode ? 'bg-gray-800/50' : 'bg-white/50'} border ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+              <h2 className="text-xl font-bold mb-4">AI Draft Reply</h2>
+
+              <div className="flex gap-2 mb-4">
+                <button
+                  onClick={() => adjustTone('concise')}
+                  className={`px-4 py-2 rounded-xl text-sm ${
+                    darkMode ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-100 text-blue-700'
+                  }`}
+                >
+                  Concise
+                </button>
+                <button
+                  onClick={() => adjustTone('warm')}
+                  className={`px-4 py-2 rounded-xl text-sm ${
+                    darkMode ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-700'
+                  }`}
+                >
+                  Warm
+                </button>
+              </div>
+
+              <textarea
+                value={draftReply}
+                onChange={(e) => setDraftReply(e.target.value)}
+                className={`w-full p-4 rounded-xl border-2 min-h-64 text-sm ${
+                  darkMode ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-300'
+                }`}
+              />
+
+              <button
+                onClick={() => handleEmailAction(selectedEmail, 'done')}
+                className="w-full mt-4 bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold"
+              >
+                Send & Mark Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {currentScreen === 'tasks' && (
+        <div className="pb-24">
+          <div className={`sticky top-0 z-10 backdrop-blur-xl ${darkMode ? 'bg-gray-900/80' : 'bg-white/80'} border-b ${darkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+            <div className="p-6">
+              <h1 className="text-2xl font-bold">Tasks</h1>
+            </div>
+          </div>
+
+          <div className="p-4 space-y-3">
+            {tasks.map(task => (
+              <div
+                key={task.id}
+                className={`rounded-2xl p-4 border ${
+                  darkMode ? 'bg-gray-800/50 border-gray-700' : 'bg-white/50 border-gray-200'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => toggleTask(task.id)}
+                    className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
+                      task.completed ? 'bg-green-500 border-green-500' : 'border-gray-400'
+                    }`}
+                  >
+                    {task.completed && <Check size={14} className="text-white" />}
+                  </button>
+                  <span className={task.completed ? 'line-through' : ''}>{task.text}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className={`fixed bottom-0 left-0 right-0 ${darkMode ? 'bg-gray-900/95 border-gray-800' : 'bg-white/95 border-gray-200'} border-t backdrop-blur-xl`}>
+        <div className="flex justify-around p-4">
+          <button
+            onClick={() => setCurrentScreen('today')}
+            className={`flex flex-col items-center gap-1 ${currentScreen === 'today' ? 'text-blue-500' : darkMode ? 'text-gray-400' : 'text-gray-600'}`}
+          >
+            <Target size={24} />
+            <span className="text-xs">Today</span>
+          </button>
+          <button
+            onClick={() => setCurrentScreen('inbox')}
+            className={`flex flex-col items-center gap-1 ${currentScreen === 'inbox' ? 'text-blue-500' : darkMode ? 'text-gray-400' : 'text-gray-600'}`}
+          >
+            <Mail size={24} />
+            <span className="text-xs">Inbox</span>
+          </button>
+          <button
+            onClick={() => setCurrentScreen('tasks')}
+            className={`flex flex-col items-center gap-1 ${currentScreen === 'tasks' ? 'text-blue-500' : darkMode ? 'text-gray-400' : 'text-gray-600'}`}
+          >
+            <CheckCircle size={24} />
+            <span className="text-xs">Tasks</span>
+          </button>
+          <button
+            onClick={() => setCurrentScreen('calendar')}
+            className={`flex flex-col items-center gap-1 ${currentScreen === 'calendar' ? 'text-blue-500' : darkMode ? 'text-gray-400' : 'text-gray-600'}`}
+          >
+            <Calendar size={24} />
+            <span className="text-xs">Calendar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default DayOrganizerPro;
